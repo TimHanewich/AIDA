@@ -1,0 +1,1 @@
+When writing or modifying code, do your best to retain the "splistic" style of the code already present in the repo; it is hand-written and the author wishes to retain readability and understandability without seeing something too complex.
