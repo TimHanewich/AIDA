@@ -9,8 +9,11 @@ namespace AIDA
 {
     public class GenerateImageTool : TextFunction
     {
-        public GenerateImageTool()
+        private readonly AIDASettings settings;
+
+        public GenerateImageTool(AIDASettings settings)
         {
+            this.settings = settings;
             Name = "generate_image";
             Description = "Generate an image according to a description.";
             InputParameters.Add(new FunctionInputParameter("description", "Description of the image."));
@@ -25,10 +28,9 @@ namespace AIDA
             }
 
             //Validate settings
-            AIDASettings settings = AIDASettings.Load();
             if (settings.ImageModel == null)
             {
-                return "ImageModel not specified. Tell the user they must run /settings to provide connection info for a image model.";
+                return "Image model not configured. Use /settings to configure one, then /clear to start a conversation with the new settings.";
             }
 
             //Get properties

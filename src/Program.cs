@@ -15,7 +15,6 @@ namespace AIDA
         
 
         //VARIABLES THAT MUST EXIST OUTSIDE OF ONE FUNCTION AND BE ACCESSIBLE BY MULTIPLE FUNCTIONS
-        public static Agent AidaAgent = null!;
         public static List<ConversationTurn> ConversationHistory = new List<ConversationTurn>();          //Full history log of the conversation
 
 
@@ -26,18 +25,27 @@ namespace AIDA
             RunAsync().Wait();
         }
 
-        public static Agent CreateAgent()
+        public static Agent CreateAgent(AIDASettings settings)
         {
-            Agent agent = new Agent(Tools.GetSystemPrompt());
+            Agent agent = new Agent(Tools.GetSystemPrompt(settings.ShellEnabled));
+            if (settings.TextModel?.FoundryUrl != null)
+            {
+                agent.FoundryResource = new FoundryResource(settings.TextModel.FoundryUrl);
+                agent.FoundryResource.ApiKey = settings.TextModel.ApiKey;
+            }
+            agent.Model = settings.TextModel?.ModelName;
+            agent.VerbosityLevel = settings.VerbosityLevel;
+            agent.ReasoningEffortLevel = settings.ReasoningEffortLevel;
 
             //Timeout settings
             agent.RateLimitCooloff = TimeSpan.FromSeconds(60);
 
             //Register tools
-            RegisterTools(agent);
+            agent.Tools.AddRange(GetTools(settings));
+            agent.WebSearchEnabled = settings.WebSearchEnabled;
 
             //Event handlers
-            agent.TextResponseReceived += OnTextResponseReceived;
+            agent.TextResponseReceived += text => OnTextResponseReceived(text, settings.AssistantMessageColor);
             agent.InferenceRequested += OnInferenceRequested;
             agent.InferenceReceived += OnInferenceReceived;
             agent.ExecutableFunctionInvoked += OnToolInvoked;
@@ -48,10 +56,10 @@ namespace AIDA
             return agent;
         }
 
-        private static void OnTextResponseReceived(string text)
+        private static void OnTextResponseReceived(string text, string color)
         {
             ConversationHistory.Add(new ConversationTurn(true, text));            //Add the AI's response to the ConversationHistory
-            PrintAIMessage(text, AIDASettings.Load().AssistantMessageColor);      //Print the AI's response
+            PrintAIMessage(text, color);
         }
 
         private static void OnToolInvoked(ExecutableFunction ef, JObject arguments)
@@ -85,87 +93,49 @@ namespace AIDA
             AnsiConsole.MarkupLine("[gray][italic]Cooling down for " + cooldown_time.TotalSeconds.ToString("#,##0") + " seconds... [/][/]");
         }
 
-        public static void RegisterTools(Agent agent)
+        private static IEnumerable<ExecutableFunction> GetTools(AIDASettings settings)
         {
-            agent.Tools.Clear();
-            agent.Tools.Add(new CheckCurrentTimeTool());
-            agent.Tools.Add(new ReadFileTool());
-            agent.Tools.Add(new WriteFileTool());
-            agent.Tools.Add(new EditFileTool());
-            agent.Tools.Add(new DeleteFileTool());
-            agent.Tools.Add(new ExploreDirectoryTool());
-            agent.Tools.Add(new CreateDirectoryTool());
-            agent.Tools.Add(new DeleteDirectoryTool());
-            agent.Tools.Add(new WebFetchTool());
-            agent.Tools.Add(new ViewImage());
-            agent.Tools.Add(new GenerateImageTool());
-            agent.Tools.Add(new EditImageTool());
-            agent.Tools.Add(new WaitTool());
-            agent.Tools.Add(new CalculateTool());
+            yield return new CheckCurrentTimeTool();
+            yield return new ReadFileTool();
+            yield return new WriteFileTool();
+            yield return new EditFileTool();
+            yield return new DeleteFileTool();
+            yield return new ExploreDirectoryTool();
+            yield return new CreateDirectoryTool();
+            yield return new DeleteDirectoryTool();
+            yield return new WebFetchTool();
+            yield return new ViewImage();
+            yield return new GenerateImageTool(settings);
+            yield return new EditImageTool(settings);
+            yield return new WaitTool();
+            yield return new CalculateTool();
 
-            if (AIDASettings.Load().ShellEnabled)
+            if (settings.ShellEnabled)
             {
-                agent.Tools.Add(new ShellTool());
+                yield return new ShellTool();
             }
-
-            agent.WebSearchEnabled = AIDASettings.Load().WebSearchEnabled;
         }
 
-        public static async Task ConfigureAgentConnectionAsync(Agent agent)
+        private static async Task RefreshAgentAccessTokenAsync(Agent agent, AIDASettings settings, bool firstMessage)
         {
-            AIDASettings settings = AIDASettings.Load();
-
-            //If not configured, throw exception
-            if (settings.TextModel == null)
+            ModelConnectionInfo? model = settings.TextModel;
+            if (agent.FoundryResource == null || model == null || model.ApiKey != null ||
+                model.TenantID == null || model.ClientID == null || model.ClientSecret == null)
             {
-                throw new Exception("Unable to configure agent: model for Text Generation (Responses API) not established.");
+                return;
             }
 
-            if (settings.TextModel.FoundryUrl != null)
+            if (model.AuthenticatedTokenCredentials == null || model.AuthenticatedTokenCredentials.Expires < DateTime.UtcNow)
             {
-                agent.FoundryResource = new FoundryResource(settings.TextModel.FoundryUrl);
-
-                if (settings.TextModel.ApiKey != null)
+                await Tools.FoundryAuthAsync(model);
+                // Don't overwrite changes made on disk while this conversation is active.
+                if (firstMessage)
                 {
-                    agent.FoundryResource.ApiKey = settings.TextModel.ApiKey;
+                    settings.Save();
                 }
-                else if (settings.TextModel.TenantID != null && settings.TextModel.ClientID != null && settings.TextModel.ClientSecret != null)
-                {
-                    bool NeedNewToken = true;
-                    if (settings.TextModel.AuthenticatedTokenCredentials != null)
-                    {
-                        if (settings.TextModel.AuthenticatedTokenCredentials.Expires >= DateTime.UtcNow)
-                        {
-                            agent.FoundryResource.AccessToken = settings.TextModel.AuthenticatedTokenCredentials.AccessToken;
-                            NeedNewToken = false;
-                        }
-                    }
-
-                    if (NeedNewToken)
-                    {
-                        await Tools.FoundryAuthAsync(settings.TextModel);
-                        settings.Save(); //save
-                        if (settings.TextModel.AuthenticatedTokenCredentials != null)
-                        {
-                            agent.FoundryResource.AccessToken = settings.TextModel.AuthenticatedTokenCredentials.AccessToken;
-                        }
-                        Console.WriteLine();
-                    }
-                }
+                Console.WriteLine();
             }
-
-            if (settings.TextModel.ModelName != null)
-            {
-                agent.Model = settings.TextModel.ModelName;
-            }
-            if (settings.VerbosityLevel != null)
-            {
-                agent.VerbosityLevel = settings.VerbosityLevel.Value;
-            }
-            if (settings.ReasoningEffortLevel != null)
-            {
-                agent.ReasoningEffortLevel = settings.ReasoningEffortLevel.Value;
-            }
+            agent.FoundryResource.AccessToken = model.AuthenticatedTokenCredentials?.AccessToken;
         }
 
         public static async Task RunAsync()
@@ -182,14 +152,15 @@ namespace AIDA
                 System.IO.Directory.CreateDirectory(Tools.ConfigDirectoryPath);
             }
 
-            //Set up agent
-            AidaAgent = CreateAgent();
+            //Wait for the first chat message to load saved settings and create the agent.
+            AIDASettings settings = new AIDASettings();
+            Agent? agent = null;
 
             #endregion
 
             //Add welcoming message
             string opening_msg = "Hi, I'm AIDA, and I'm here to help! What can I do for you?";
-            AnsiConsole.MarkupLine("[bold][" + AIDASettings.Load().AssistantMessageColor + "]" + opening_msg + "[/][/]");
+            AnsiConsole.MarkupLine("[bold][" + settings.AssistantMessageColor + "]" + opening_msg + "[/][/]");
 
             //Add link to project
             AnsiConsole.MarkupLine("[gray][italic]github.com/TimHanewich/AIDA[/][/]");
@@ -250,7 +221,11 @@ namespace AIDA
                 else if (string.Equals(command, "tools", StringComparison.OrdinalIgnoreCase))
                 {
                     AnsiConsole.MarkupLine("[underline]AIDA's Available Tools[/]");
-                    foreach (ExecutableFunction ef in AidaAgent.Tools)
+                    if (agent == null)
+                    {
+                        AnsiConsole.MarkupLine("[gray]Showing default tools until conversation settings load.[/]");
+                    }
+                    foreach (ExecutableFunction ef in agent?.Tools ?? GetTools(settings))
                     {
                         AnsiConsole.MarkupLine("[bold][blue]" + ef.Name + "[/][/] - [gray]" + ef.Description + "[/]");
                     }
@@ -259,10 +234,11 @@ namespace AIDA
                 }
                 else if (string.Equals(command, "clear", StringComparison.OrdinalIgnoreCase))
                 {
-                    AidaAgent = CreateAgent();
+                    agent = null;
+                    settings = new AIDASettings();
                     ConversationHistory.Clear();                          //clear out conversation history
                     ImagePathsToIncludeOnNextMessage.Clear();             //clear out all images that were added and awaiting to be sent in
-                    AnsiConsole.MarkupLine("[blue][bold]Chat history cleared. Images in waiting cleared. Latest prompt.md injected.[/][/]");
+                    AnsiConsole.MarkupLine("[blue][bold]Chat history cleared. Images in waiting cleared. Settings and prompt.md will reload on your next message.[/][/]");
                     Console.WriteLine();
                     goto Input;
                 }
@@ -385,21 +361,24 @@ namespace AIDA
                     goto Input;
                 }
 
-                //If there isn't a model configured, print fail and go back
-                if (AIDASettings.Load().TextModel == null)
+                bool firstMessage = agent == null;
+                if (agent == null)
                 {
-                    AnsiConsole.MarkupLine("[red]You did not provide connection info for a text generation model (Responses API). Please run /settings to do so.[/]");
-                    Console.WriteLine();
-                    goto Input;
+                    settings = AIDASettings.Load();
+                    if (settings.TextModel == null)
+                    {
+                        AnsiConsole.MarkupLine("[red]You did not provide connection info for a text generation model (Responses API). Please run /settings to do so.[/]");
+                        Console.WriteLine();
+                        goto Input;
+                    }
+                    agent = CreateAgent(settings);
                 }
 
-                //Configure the agent's connection and tools before prompting
-                await ConfigureAgentConnectionAsync(AidaAgent);
-                RegisterTools(AidaAgent);
+                await RefreshAgentAccessTokenAsync(agent, settings, firstMessage);
 
                 //Track tokens before calling for stats later
-                int prevInput = AidaAgent.InputTokensConsumed;
-                int prevOutput = AidaAgent.OutputTokensConsumed;
+                int prevInput = agent.InputTokensConsumed;
+                int prevOutput = agent.OutputTokensConsumed;
 
                 //Add the prompt that will be sent in to the conversation history just to track it for potential later export.
                 ConversationTurn UserInput = new ConversationTurn(false, input);
@@ -409,7 +388,7 @@ namespace AIDA
                 try
                 {
                     //Send in the prompt to the responses API!
-                    await AidaAgent.PromptAsync(input, ImagePathsToIncludeOnNextMessage.ToArray());
+                    await agent.PromptAsync(input, ImagePathsToIncludeOnNextMessage.ToArray());
                     
                     //Important: immediately clear this out as they were just provided and done with now! Wouldn't want these to be provided over and over again the next messages.
                     ImagePathsToIncludeOnNextMessage.Clear(); 
@@ -428,13 +407,13 @@ namespace AIDA
                 }
                 
                 //Log consumption (even on failure, tokens may have been consumed)
-                int deltaInput = AidaAgent.InputTokensConsumed - prevInput;
-                int deltaOutput = AidaAgent.OutputTokensConsumed - prevOutput;
+                int deltaInput = agent.InputTokensConsumed - prevInput;
+                int deltaOutput = agent.OutputTokensConsumed - prevOutput;
                 if (deltaInput > 0 || deltaOutput > 0)
                 {
                     //Create consumption event
                     ConsumptionEvent ce = new ConsumptionEvent();
-                    ce.Model = AidaAgent.Model;                     //record model
+                    ce.Model = agent.Model;                         //record model
                     ce.InputTokens = deltaInput;                    //record input tokens
                     ce.OutputTokens = deltaOutput;                  //record output tokens
 

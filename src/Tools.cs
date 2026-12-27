@@ -38,7 +38,7 @@ namespace AIDA
             }
         }
 
-        public static string GetSystemPrompt()
+        public static string GetSystemPrompt(bool shellEnabled)
         {
             List<string> SystemMessage = new List<string>();
 
@@ -74,7 +74,7 @@ When editing files, always use `read_file` first to see the current contents so 
 
 
             //Shell tool?
-            if (AIDASettings.Load().ShellEnabled)
+            if (shellEnabled)
             {
 
                 string ShellSystemPrompt = @"

@@ -9,8 +9,11 @@ namespace AIDA
 {
     public class EditImageTool : TextFunction
     {
-        public EditImageTool()
+        private readonly AIDASettings settings;
+
+        public EditImageTool(AIDASettings settings)
         {
+            this.settings = settings;
             Name = "edit_image";
             Description = "Generate an image from source images, using them as a reference.";
             InputParameters.Add(new FunctionInputParameter("input_paths", "List of input image paths, comma-separated."));
@@ -26,10 +29,9 @@ namespace AIDA
             }
 
             //Validate settings
-            AIDASettings settings = AIDASettings.Load();
             if (settings.ImageModel == null)
             {
-                return "ImageModel not specified. Tell the user they must run /settings to provide connection info for a image model.";
+                return "Image model not configured. Use /settings to configure one, then /clear to start a conversation with the new settings.";
             }
 
             //Get input file paths
