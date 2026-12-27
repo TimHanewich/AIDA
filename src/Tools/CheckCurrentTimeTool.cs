@@ -1,4 +1,4 @@
-using TimHanewich.AgentFramework;
+using AIDA.AgentFramework;
 using Newtonsoft.Json.Linq;
 using Spectre.Console;
 

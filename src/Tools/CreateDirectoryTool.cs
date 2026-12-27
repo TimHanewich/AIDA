@@ -1,4 +1,4 @@
-using TimHanewich.AgentFramework;
+using AIDA.AgentFramework;
 using TimHanewich.Foundry.OpenAI.Responses;
 using Newtonsoft.Json.Linq;
 using Spectre.Console;

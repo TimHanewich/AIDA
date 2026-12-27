@@ -2,7 +2,7 @@ using System;
 using System.Data;
 using Newtonsoft.Json.Linq;
 using Spectre.Console;
-using TimHanewich.AgentFramework;
+using AIDA.AgentFramework;
 
 namespace AIDA
 {

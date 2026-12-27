@@ -3,7 +3,7 @@ using Newtonsoft.Json.Linq;
 using Spectre.Console;
 using System.Reflection;
 using TimHanewich.Foundry;
-using TimHanewich.AgentFramework;
+using AIDA.AgentFramework;
 using TimHanewich.Foundry.OpenAI.Responses;
 using TimHanewich.Foundry.OpenAI.Images;
 using Newtonsoft.Json;
@@ -15,7 +15,7 @@ namespace AIDA
         
 
         //VARIABLES THAT MUST EXIST OUTSIDE OF ONE FUNCTION AND BE ACCESSIBLE BY MULTIPLE FUNCTIONS
-        public static TimHanewich.AgentFramework.Agent AidaAgent = null!;                                 //The agent (from TimHanewich.AgentFramework)
+        public static Agent AidaAgent = null!;
         public static List<ConversationTurn> ConversationHistory = new List<ConversationTurn>();          //Full history log of the conversation
 
 
@@ -26,9 +26,9 @@ namespace AIDA
             RunAsync().Wait();
         }
 
-        public static TimHanewich.AgentFramework.Agent CreateAgent()
+        public static Agent CreateAgent()
         {
-            Agent agent = new TimHanewich.AgentFramework.Agent(Tools.GetSystemPrompt());
+            Agent agent = new Agent(Tools.GetSystemPrompt());
 
             //Timeout settings
             agent.RateLimitCooloff = TimeSpan.FromSeconds(60);
@@ -85,7 +85,7 @@ namespace AIDA
             AnsiConsole.MarkupLine("[gray][italic]Cooling down for " + cooldown_time.TotalSeconds.ToString("#,##0") + " seconds... [/][/]");
         }
 
-        public static void RegisterTools(TimHanewich.AgentFramework.Agent agent)
+        public static void RegisterTools(Agent agent)
         {
             agent.Tools.Clear();
             agent.Tools.Add(new CheckCurrentTimeTool());
@@ -97,7 +97,7 @@ namespace AIDA
             agent.Tools.Add(new CreateDirectoryTool());
             agent.Tools.Add(new DeleteDirectoryTool());
             agent.Tools.Add(new WebFetchTool());
-            //agent.Tools.Add(new ViewImageTool()); //Disable until supported in TimHanewich.AgentFramework
+            //agent.Tools.Add(new ViewImageTool()); //Function outputs currently support text only.
             agent.Tools.Add(new GenerateImageTool());
             agent.Tools.Add(new EditImageTool());
             agent.Tools.Add(new WaitTool());
@@ -111,7 +111,7 @@ namespace AIDA
             agent.WebSearchEnabled = AIDASettings.Load().WebSearchEnabled;
         }
 
-        public static async Task ConfigureAgentConnectionAsync(TimHanewich.AgentFramework.Agent agent)
+        public static async Task ConfigureAgentConnectionAsync(Agent agent)
         {
             AIDASettings settings = AIDASettings.Load();
 
