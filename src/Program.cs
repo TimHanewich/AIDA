@@ -376,6 +376,11 @@ namespace AIDA
 
                 await RefreshAgentAccessTokenAsync(agent, settings, firstMessage);
 
+                if (firstMessage && !string.IsNullOrWhiteSpace(agent.Model))
+                {
+                    AnsiConsole.MarkupLine("[gray][italic]Using model for this conversation: " + Markup.Escape(agent.Model) + "[/][/]");
+                }
+
                 //Track tokens before calling for stats later
                 int prevInput = agent.InputTokensConsumed;
                 int prevOutput = agent.OutputTokensConsumed;
