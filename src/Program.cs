@@ -25,9 +25,9 @@ namespace AIDA
             RunAsync().Wait();
         }
 
-        public static Agent CreateAgent(AIDASettings settings)
+        public static Agent CreateAgent(AIDASettings settings, out List<string> instructionFiles)
         {
-            Agent agent = new Agent(Tools.GetSystemPrompt(settings.ShellEnabled));
+            Agent agent = new Agent(Tools.GetSystemPrompt(settings.ShellEnabled, out instructionFiles));
             if (settings.TextModel?.FoundryUrl != null)
             {
                 agent.FoundryResource = new FoundryResource(settings.TextModel.FoundryUrl);
@@ -238,7 +238,7 @@ namespace AIDA
                     settings = new AIDASettings();
                     ConversationHistory.Clear();                          //clear out conversation history
                     ImagePathsToIncludeOnNextMessage.Clear();             //clear out all images that were added and awaiting to be sent in
-                    AnsiConsole.MarkupLine("[blue][bold]Chat history cleared. Images in waiting cleared. Settings and prompt.md will reload on your next message.[/][/]");
+                    AnsiConsole.MarkupLine("[blue][bold]Chat history cleared. Images in waiting cleared. Settings and prompt files will reload on your next message.[/][/]");
                     Console.WriteLine();
                     goto Input;
                 }
@@ -362,6 +362,7 @@ namespace AIDA
                 }
 
                 bool firstMessage = agent == null;
+                List<string>? instructionFiles = null;
                 if (agent == null)
                 {
                     settings = AIDASettings.Load();
@@ -371,7 +372,7 @@ namespace AIDA
                         Console.WriteLine();
                         goto Input;
                     }
-                    agent = CreateAgent(settings);
+                    agent = CreateAgent(settings, out instructionFiles);
                 }
 
                 await RefreshAgentAccessTokenAsync(agent, settings, firstMessage);
@@ -379,6 +380,10 @@ namespace AIDA
                 if (firstMessage && !string.IsNullOrWhiteSpace(agent.Model))
                 {
                     AnsiConsole.MarkupLine("[gray][italic]Using model for this conversation: " + Markup.Escape(agent.Model) + "[/][/]");
+                }
+                if (instructionFiles != null && instructionFiles.Count > 0)
+                {
+                    AnsiConsole.MarkupLine("[gray][italic]Loaded working directory instructions: " + Markup.Escape(string.Join(", ", instructionFiles)) + "[/][/]");
                 }
 
                 //Track tokens before calling for stats later

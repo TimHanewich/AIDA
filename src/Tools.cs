@@ -38,16 +38,18 @@ namespace AIDA
             }
         }
 
-        public static string GetSystemPrompt(bool shellEnabled)
+        public static string GetSystemPrompt(bool shellEnabled, out List<string> instructionFiles)
         {
             List<string> SystemMessage = new List<string>();
+            instructionFiles = new List<string>();
+            string workingDirectory = Environment.CurrentDirectory;
 
             //System-injected prompt (AIDA info)
             SystemMessage.Add("You are AIDA, Artificial Intelligence Desktop Assistant. Your role is to be a friendly and helpful assistant. Speak in a playful, lighthearted, and fun manner.");
             SystemMessage.Add("Do not use emojis.");
             
             //Folder it is in
-            SystemMessage.Add("You are currently working in the folder '" + Environment.CurrentDirectory.ToString() + "'. If the user refers to 'this' or 'here' or implies for you to examine something without explicitly stating *what*, it very well could be within the context of the current directory.");
+            SystemMessage.Add("You are currently working in the folder '" + workingDirectory + "'. If the user refers to 'this' or 'here' or implies for you to examine something without explicitly stating *what*, it very well could be within the context of the current directory.");
 
             //File manipulation
             if (true)
@@ -112,6 +114,23 @@ Output Handling: Both success and error messages are returned. If a command fail
                 if (custom_prompt != string.Empty)
                 {
                     SystemMessage.Add("## Additional Information" + "\n" + custom_prompt);
+                }
+            }
+
+            string[] supportedInstructionFiles = { "AGENTS.md", "CLAUDE.md", "GEMINI.md", "QWEN.md" };
+            foreach (string path in Directory.EnumerateFiles(workingDirectory)
+                         .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                         .ThenBy(path => path, StringComparer.Ordinal))
+            {
+                string fileName = Path.GetFileName(path);
+                if (supportedInstructionFiles.Contains(fileName, StringComparer.OrdinalIgnoreCase))
+                {
+                    string instructions = File.ReadAllText(path);
+                    if (!string.IsNullOrWhiteSpace(instructions))
+                    {
+                        SystemMessage.Add("## Working Directory Instructions: " + fileName + "\n" + instructions);
+                        instructionFiles.Add(fileName);
+                    }
                 }
             }
 
