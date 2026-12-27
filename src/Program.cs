@@ -379,7 +379,7 @@ namespace AIDA
 
                 if (firstMessage && !string.IsNullOrWhiteSpace(agent.Model))
                 {
-                    AnsiConsole.MarkupLine("[gray][italic]Using model for this conversation: " + Markup.Escape(agent.Model) + "[/][/]");
+                    AnsiConsole.MarkupLine("[gray][italic]Conversation settings set. Model: " + Markup.Escape(agent.Model) + "[/][/]");
                 }
                 if (instructionFiles != null && instructionFiles.Count > 0)
                 {
@@ -617,9 +617,6 @@ namespace AIDA
 
                 //Config directory
                 AnsiConsole.MarkupLine("Config directory: [bold]" + Tools.ConfigDirectoryPath + "[/]");
-
-                //Custom prompt path
-                AnsiConsole.MarkupLine("Custom prompt file: [bold]" + Tools.CustomPromptPath + "[/]");
 
                 //Ask what to do
                 Console.WriteLine();
