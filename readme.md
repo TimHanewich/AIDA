@@ -23,7 +23,6 @@ In addition to the above capabilities, you can run several commands to manage th
 - `/clear` - clear the chat history.
 - `/tools` - list the tools (function calling) available to AIDA.
 - `/settings` - open AIDA's settings menu.
-- `/auth` - authenticate into Foundry if using Service Principal.
 - `/stats` - view usage statistics.
 
 ## Why use AIDA over other agent tools?

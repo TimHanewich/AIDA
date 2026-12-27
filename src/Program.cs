@@ -235,7 +235,6 @@ namespace AIDA
                     AnsiConsole.MarkupLine("[bold]/clear[/] - clear the chat history.");
                     AnsiConsole.MarkupLine("[bold]/settings[/] - Open AIDA's settings menu");
                     AnsiConsole.MarkupLine("[bold]/tools[/] - list all tools AIDA has available to it.");
-                    AnsiConsole.MarkupLine("[bold]/auth[/] - show how AIDA authenticates to Foundry.");
                     AnsiConsole.MarkupLine("[bold]/stats[/] - view usage statistics.");
                     AnsiConsole.MarkupLine("[bold]/export[/] - export the conversation as Markdown to Downloads with an automatically generated filename.");
                     AnsiConsole.MarkupLine("[bold]/export filename.md[/] - export with a custom filename (no spaces); .md is added if omitted. Example: /export my_chat");
@@ -264,12 +263,6 @@ namespace AIDA
                     ConversationHistory.Clear();                          //clear out conversation history
                     ImagePathsToIncludeOnNextMessage.Clear();             //clear out all images that were added and awaiting to be sent in
                     AnsiConsole.MarkupLine("[blue][bold]Chat history cleared. Images in waiting cleared. Latest prompt.md injected.[/][/]");
-                    Console.WriteLine();
-                    goto Input;
-                }
-                else if (string.Equals(command, "auth", StringComparison.OrdinalIgnoreCase))
-                {
-                    AnsiConsole.MarkupLine("AIDA authenticates to Foundry automatically when needed. Manage credentials in [bold]/settings[/].");
                     Console.WriteLine();
                     goto Input;
                 }
