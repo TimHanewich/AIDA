@@ -185,7 +185,7 @@ Output Handling: Both success and error messages are returned. If a command fail
             string ToReturn = string.Empty;
             if (bcr.StandardOutput != "" && bcr.StandardError != "")
             {
-                ToReturn = "OUTPUT:" + "\n" + bcr.StandardError + "\n\n" + "ERRORS:" + "\n" + bcr.StandardError;
+                ToReturn = "OUTPUT:" + "\n" + bcr.StandardOutput + "\n\n" + "ERRORS:" + "\n" + bcr.StandardError;
             }
             else if (bcr.StandardOutput != "")
             {
