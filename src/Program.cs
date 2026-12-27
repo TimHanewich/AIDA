@@ -219,28 +219,36 @@ namespace AIDA
                     Console.WriteLine();
                 }
 
-                //Handle special inputs
-                if (input.ToLower() == "/help")
+                string? command = null;
+                string argument = "";
+                if (input.StartsWith('/'))
+                {
+                    string[] parts = input[1..].Split((char[]?)null, 2, StringSplitOptions.TrimEntries);
+                    command = parts[0];
+                    argument = parts.Length == 2 ? parts[1] : "";
+                }
+
+                if (string.Equals(command, "help", StringComparison.OrdinalIgnoreCase))
                 {
                     AnsiConsole.MarkupLine("Here are the commands you can use:");
                     Console.WriteLine();
                     AnsiConsole.MarkupLine("[bold]/clear[/] - clear the chat history.");
                     AnsiConsole.MarkupLine("[bold]/settings[/] - Open AIDA's settings menu");
                     AnsiConsole.MarkupLine("[bold]/tools[/] - list all tools AIDA has available to it.");
-                    AnsiConsole.MarkupLine("[bold]/auth[/] - authenticate into Foundry if using Service Principal.");
+                    AnsiConsole.MarkupLine("[bold]/auth[/] - show how AIDA authenticates to Foundry.");
                     AnsiConsole.MarkupLine("[bold]/stats[/] - view usage statistics.");
                     AnsiConsole.MarkupLine("[bold]/export[/] - export the conversation as Markdown to Downloads with an automatically generated filename.");
                     AnsiConsole.MarkupLine("[bold]/export filename.md[/] - export with a custom filename (no spaces); .md is added if omitted. Example: /export my_chat");
                     Console.WriteLine();
                     goto Input;
                 }
-                if (input.ToLower() == "/settings")
+                else if (string.Equals(command, "settings", StringComparison.OrdinalIgnoreCase))
                 {
                     SettingsMenu();
                     Console.WriteLine();
                     goto Input;
                 }
-                else if (input.ToLower() == "/tools")
+                else if (string.Equals(command, "tools", StringComparison.OrdinalIgnoreCase))
                 {
                     AnsiConsole.MarkupLine("[underline]AIDA's Available Tools[/]");
                     foreach (ExecutableFunction ef in AidaAgent.Tools)
@@ -250,7 +258,7 @@ namespace AIDA
                     Console.WriteLine();
                     goto Input;
                 }
-                else if (input.ToLower() == "/clear")
+                else if (string.Equals(command, "clear", StringComparison.OrdinalIgnoreCase))
                 {
                     AidaAgent = CreateAgent();
                     ConversationHistory.Clear();                          //clear out conversation history
@@ -259,15 +267,21 @@ namespace AIDA
                     Console.WriteLine();
                     goto Input;
                 }
-                else if (input.ToLower() == "/stats")
+                else if (string.Equals(command, "auth", StringComparison.OrdinalIgnoreCase))
+                {
+                    AnsiConsole.MarkupLine("AIDA authenticates to Foundry automatically when needed. Manage credentials in [bold]/settings[/].");
+                    Console.WriteLine();
+                    goto Input;
+                }
+                else if (string.Equals(command, "stats", StringComparison.OrdinalIgnoreCase))
                 {
                     Stats s = Stats.Load();
                     s.PrintReport();
                     goto Input;
                 }
-                else if (input.ToLower().StartsWith("/image")) //e.g. /image C:\Users\timh\Downloads\house.jpg
+                else if (string.Equals(command, "image", StringComparison.OrdinalIgnoreCase))
                 {
-                    string path = input.Replace("/image ", ""); //take out the /image part
+                    string path = argument;
 
                     //Strip out the leading and trailing quotes if necessary
                     if (path.StartsWith("\""))
@@ -293,7 +307,7 @@ namespace AIDA
                     }
                     else
                     {
-                        AnsiConsole.MarkupLine("[red]No file at path '" + path + "'.[/]");
+                        AnsiConsole.MarkupLine("[red]No file at path '" + Markup.Escape(path) + "'.[/]");
                         Console.WriteLine();
                         AnsiConsole.MarkupLine("[red]Example usage:[/]");
                         AnsiConsole.MarkupLine("[red]\t/image C:\\Users\\timh\\Downloads\\my_image.jpg    //provide a single image[/]");
@@ -326,23 +340,22 @@ namespace AIDA
                     foreach (string ConfirmedImage in ConfirmedImages)
                     {
                         ImagePathsToIncludeOnNextMessage.Add(ConfirmedImage);
-                        AnsiConsole.MarkupLine("[gray][italic]Image '" + ConfirmedImage + "' added[/][/]");
+                        AnsiConsole.MarkupLine("[gray][italic]Image '" + Markup.Escape(ConfirmedImage) + "' added[/][/]");
                     }
 
                     //Go back to input
                     Console.WriteLine();
                     goto Input;
                 }
-                else if (input.StartsWith("/export"))
+                else if (string.Equals(command, "export", StringComparison.OrdinalIgnoreCase))
                 {
                     //Set up default name: DEFAULT is Downloads folder
                     string name = "aida_export_" + Guid.NewGuid().ToString().Replace("-", "").Substring(0, 5) + ".md";
                     
                     //Did they specify a specific name?
-                    string[] export_command = input.Trim().Split(" ", StringSplitOptions.TrimEntries);
-                    if (export_command.Length == 2)
+                    if (argument.Length > 0 && !argument.Any(char.IsWhiteSpace))
                     {
-                        name = export_command[1]; //the second is the path
+                        name = argument;
                     }
 
                     //Ensure the name has a ".md" at the end, just in case the user did not provide it
@@ -366,9 +379,15 @@ namespace AIDA
                     System.IO.File.WriteAllText(path, FULL.Trim());
 
                     //Confirm!
-                    AnsiConsole.MarkupLine("[green]Exported to '" + path + "'![/]");
+                    AnsiConsole.MarkupLine("[green]Exported to '" + Markup.Escape(path) + "'![/]");
 
                     //Go back to input
+                    Console.WriteLine();
+                    goto Input;
+                }
+                else if (command != null)
+                {
+                    AnsiConsole.MarkupLine("[red]Command not recognized: /" + Markup.Escape(command) + ".[/] Type [bold]/help[/] for available commands.");
                     Console.WriteLine();
                     goto Input;
                 }
