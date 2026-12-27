@@ -6,7 +6,7 @@ using AIDA.AgentFramework;
 
 namespace AIDA
 {
-    public class CalculateTool : ExecutableFunction
+    public class CalculateTool : TextFunction
     {
         public CalculateTool()
         {

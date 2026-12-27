@@ -5,7 +5,7 @@ using Spectre.Console;
 
 namespace AIDA
 {
-    public class DeleteDirectoryTool : ExecutableFunction
+    public class DeleteDirectoryTool : TextFunction
     {
         public DeleteDirectoryTool()
         {

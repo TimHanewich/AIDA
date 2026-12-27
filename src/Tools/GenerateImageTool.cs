@@ -7,7 +7,7 @@ using TimHanewich.Foundry.OpenAI.Images;
 
 namespace AIDA
 {
-    public class GenerateImageTool : ExecutableFunction
+    public class GenerateImageTool : TextFunction
     {
         public GenerateImageTool()
         {

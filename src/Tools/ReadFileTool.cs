@@ -6,7 +6,7 @@ using System.IO.Compression;
 
 namespace AIDA
 {
-    public class ReadFileTool : ExecutableFunction
+    public class ReadFileTool : TextFunction
     {
         public ReadFileTool()
         {

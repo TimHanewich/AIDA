@@ -5,7 +5,7 @@ using Spectre.Console;
 
 namespace AIDA
 {
-    public class ShellTool : ExecutableFunction
+    public class ShellTool : TextFunction
     {
         public ShellTool()
         {

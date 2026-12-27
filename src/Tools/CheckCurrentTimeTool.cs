@@ -4,7 +4,7 @@ using Spectre.Console;
 
 namespace AIDA
 {
-    public class CheckCurrentTimeTool : ExecutableFunction
+    public class CheckCurrentTimeTool : TextFunction
     {
         public CheckCurrentTimeTool()
         {

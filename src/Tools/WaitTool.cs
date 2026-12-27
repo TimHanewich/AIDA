@@ -5,7 +5,7 @@ using Spectre.Console;
 
 namespace AIDA
 {
-    public class WaitTool : ExecutableFunction
+    public class WaitTool : TextFunction
     {
         public WaitTool()
         {

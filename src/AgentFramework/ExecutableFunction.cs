@@ -9,6 +9,6 @@ namespace AIDA.AgentFramework
         public string Description {get; set;} = string.Empty;
         public List<FunctionInputParameter> InputParameters {get;} = new List<FunctionInputParameter>();
 
-        public abstract Task<string> ExecuteAsync(JObject? arguments = null);
+        public abstract Task<FunctionCallOutput> ExecuteOutputAsync(string call_id, JObject? arguments);
     }
 }

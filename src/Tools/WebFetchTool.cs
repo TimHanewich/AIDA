@@ -7,7 +7,7 @@ using HtmlAgilityPack;
 
 namespace AIDA
 {
-    public class WebFetchTool : ExecutableFunction
+    public class WebFetchTool : TextFunction
     {
         public WebFetchTool()
         {

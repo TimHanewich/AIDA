@@ -97,7 +97,7 @@ namespace AIDA
             agent.Tools.Add(new CreateDirectoryTool());
             agent.Tools.Add(new DeleteDirectoryTool());
             agent.Tools.Add(new WebFetchTool());
-            //agent.Tools.Add(new ViewImageTool()); //Function outputs currently support text only.
+            agent.Tools.Add(new ViewImage());
             agent.Tools.Add(new GenerateImageTool());
             agent.Tools.Add(new EditImageTool());
             agent.Tools.Add(new WaitTool());

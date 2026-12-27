@@ -5,7 +5,7 @@ using Spectre.Console;
 
 namespace AIDA
 {
-    public class EditFileTool : ExecutableFunction
+    public class EditFileTool : TextFunction
     {
         public EditFileTool()
         {

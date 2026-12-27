@@ -134,8 +134,7 @@ namespace AIDA.AgentFramework
                             if (tool.Name == call.FunctionName)
                             {
                                 ExecutableFunctionInvoked?.Invoke(tool, call.Arguments);
-                                string result = await tool.ExecuteAsync(call.Arguments);
-                                rr.Inputs.Add(new FunctionCallOutput(call.CallId, result));
+                                rr.Inputs.Add(await tool.ExecuteOutputAsync(call.CallId, call.Arguments));
                             }
                         }
                     }

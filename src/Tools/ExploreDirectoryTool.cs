@@ -5,7 +5,7 @@ using Spectre.Console;
 
 namespace AIDA
 {
-    public class ExploreDirectoryTool : ExecutableFunction
+    public class ExploreDirectoryTool : TextFunction
     {
         public ExploreDirectoryTool()
         {
