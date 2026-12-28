@@ -14,7 +14,8 @@ namespace AIDA
         internal const int MaxShellTimeoutSeconds = 4_294_967; // CancellationTokenSource timer limit in whole seconds
         
         //Text generation settings
-        public ModelConnectionInfo? TextModel {get; set;} //The model we have for text generation (i.e. GPT-5.4)
+        public List<TextModelConfig> TextModelConfigs {get; set;} = new List<TextModelConfig>();
+        internal TextModelConfig? ActiveTextModel => TextModelConfigs.FirstOrDefault();
         public Verbosity? VerbosityLevel {get; set;} //the amount of verbosity to use
         public ReasoningEffortLevel? ReasoningEffortLevel {get; set;} //the amount of reasoning effort to use
 
@@ -35,7 +36,6 @@ namespace AIDA
         public AIDASettings()
         {
             //Default
-            TextModel = null;
             ImageModel = null;
             
             //Default settings
@@ -62,6 +62,17 @@ namespace AIDA
             System.IO.File.WriteAllText(SavePath, JsonConvert.SerializeObject(this, Formatting.Indented));
         }
 
+        internal void RememberTextModel(ModelConnectionInfo model)
+        {
+            if (string.IsNullOrWhiteSpace(model.FoundryUrl) || string.IsNullOrWhiteSpace(model.ModelName))
+            {
+                return;
+            }
+
+            TextModelConfigs.RemoveAll(config => config.Matches(model));
+            TextModelConfigs.Insert(0, TextModelConfig.FromModel(model));
+        }
+
         public static AIDASettings Load()
         {
             if (System.IO.File.Exists(SavePath) == false)
@@ -77,14 +88,28 @@ namespace AIDA
                 {
                     return new AIDASettings();
                 }
-                AIDASettings? ToReturn = JsonConvert.DeserializeObject<AIDASettings>(content);
-                if (ToReturn == null)
+                JObject? saved = JsonConvert.DeserializeObject<JObject>(content);
+                AIDASettings? ToReturn = saved?.ToObject<AIDASettings>();
+                if (saved == null || ToReturn == null)
                 {
                     return new AIDASettings();
                 }
                 if (ToReturn.ShellTimeoutSeconds < 1 || ToReturn.ShellTimeoutSeconds > MaxShellTimeoutSeconds)
                 {
                     ToReturn.ShellTimeoutSeconds = DefaultShellTimeoutSeconds;
+                }
+                ToReturn.TextModelConfigs ??= new List<TextModelConfig>();
+                if (!saved.TryGetValue(nameof(TextModelConfigs), StringComparison.OrdinalIgnoreCase, out _))
+                {
+                    JToken? recent = saved.GetValue("RecentTextModelConfigs", StringComparison.OrdinalIgnoreCase);
+                    ToReturn.TextModelConfigs = recent?.ToObject<List<TextModelConfig>>() ?? ToReturn.TextModelConfigs;
+
+                    JToken? active = saved.GetValue("TextModel", StringComparison.OrdinalIgnoreCase);
+                    TextModelConfig? previousModel = active?.ToObject<TextModelConfig>();
+                    if (previousModel != null)
+                    {
+                        ToReturn.RememberTextModel(previousModel.ToModel());
+                    }
                 }
                 return ToReturn;
             }

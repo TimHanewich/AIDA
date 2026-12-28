@@ -29,12 +29,13 @@ namespace AIDA
         public static Agent CreateAgent(AIDASettings settings, out List<string> instructionFiles)
         {
             Agent agent = new Agent(Tools.GetSystemPrompt(settings.ShellEnabled, out instructionFiles));
-            if (settings.TextModel?.FoundryUrl != null)
+            TextModelConfig? activeModel = settings.ActiveTextModel;
+            if (activeModel?.FoundryUrl != null)
             {
-                agent.FoundryResource = new FoundryResource(settings.TextModel.FoundryUrl);
-                agent.FoundryResource.ApiKey = settings.TextModel.ApiKey;
+                agent.FoundryResource = new FoundryResource(activeModel.FoundryUrl);
+                agent.FoundryResource.ApiKey = activeModel.ApiKey;
             }
-            agent.Model = settings.TextModel?.ModelName;
+            agent.Model = activeModel?.ModelName;
             agent.VerbosityLevel = settings.VerbosityLevel;
             agent.ReasoningEffortLevel = settings.ReasoningEffortLevel;
 
@@ -117,9 +118,8 @@ namespace AIDA
             }
         }
 
-        private static async Task RefreshAgentAccessTokenAsync(Agent agent, AIDASettings settings, bool firstMessage)
+        private static async Task RefreshAgentAccessTokenAsync(Agent agent, ModelConnectionInfo? model)
         {
-            ModelConnectionInfo? model = settings.TextModel;
             if (agent.FoundryResource == null || model == null || model.ApiKey != null ||
                 model.TenantID == null || model.ClientID == null || model.ClientSecret == null)
             {
@@ -129,11 +129,6 @@ namespace AIDA
             if (model.AuthenticatedTokenCredentials == null || model.AuthenticatedTokenCredentials.Expires < DateTime.UtcNow)
             {
                 await Tools.FoundryAuthAsync(model);
-                // Don't overwrite changes made on disk while this conversation is active.
-                if (firstMessage)
-                {
-                    settings.Save();
-                }
                 Console.WriteLine();
             }
             agent.FoundryResource.AccessToken = model.AuthenticatedTokenCredentials?.AccessToken;
@@ -156,6 +151,7 @@ namespace AIDA
             //Wait for the first chat message to load saved settings and create the agent.
             AIDASettings settings = new AIDASettings();
             Agent? agent = null;
+            ModelConnectionInfo? textModel = null;
 
             #endregion
 
@@ -236,6 +232,7 @@ namespace AIDA
                 else if (string.Equals(command, "clear", StringComparison.OrdinalIgnoreCase))
                 {
                     agent = null;
+                    textModel = null;
                     settings = new AIDASettings();
                     ConversationHistory.Clear();                          //clear out conversation history
                     ImagePathsToIncludeOnNextMessage.Clear();             //clear out all images that were added and awaiting to be sent in
@@ -367,7 +364,8 @@ namespace AIDA
                 if (agent == null)
                 {
                     settings = AIDASettings.Load();
-                    if (settings.TextModel == null)
+                    textModel = settings.ActiveTextModel?.ToModel();
+                    if (textModel == null)
                     {
                         AnsiConsole.MarkupLine("[red]You did not provide connection info for a text generation model (Responses API). Please run /settings to do so.[/]");
                         Console.WriteLine();
@@ -376,7 +374,7 @@ namespace AIDA
                     agent = CreateAgent(settings, out instructionFiles);
                 }
 
-                await RefreshAgentAccessTokenAsync(agent, settings, firstMessage);
+                await RefreshAgentAccessTokenAsync(agent, textModel);
 
                 if (firstMessage && !string.IsNullOrWhiteSpace(agent.Model))
                 {
@@ -636,15 +634,16 @@ namespace AIDA
                 {
                     //Show current text model info
                     Console.WriteLine();
-                    if (SettingsToModify.TextModel != null)
+                    TextModelConfig? activeModel = SettingsToModify.ActiveTextModel;
+                    if (activeModel != null)
                     {
-                        AnsiConsole.MarkupLine("[bold]Foundry Resource:[/] [blue]" + Markup.Escape(SettingsToModify.TextModel.FoundryUrl) + "[/]");
+                        AnsiConsole.MarkupLine("[bold]Foundry Resource:[/] [blue]" + Markup.Escape(activeModel.FoundryUrl) + "[/]");
 
-                        if (SettingsToModify.TextModel.ApiKey != null)
+                        if (activeModel.ApiKey != null)
                         {
                             AnsiConsole.MarkupLine("[bold]Auth Type:[/] [blue]API Key[/]");
                         }
-                        else if (SettingsToModify.TextModel.TenantID != null && SettingsToModify.TextModel.ClientID != null && SettingsToModify.TextModel.ClientSecret != null)
+                        else if (activeModel.TenantID != null && activeModel.ClientID != null && activeModel.ClientSecret != null)
                         {
                             AnsiConsole.MarkupLine("[bold]Auth Type:[/] [blue]Access Token[/]");
                         }
@@ -653,7 +652,7 @@ namespace AIDA
                             AnsiConsole.MarkupLine("[bold]Auth Type:[/] [blue](unknown)[/]");
                         }
 
-                        string modelName = SettingsToModify.TextModel.ModelName != null ? Markup.Escape(SettingsToModify.TextModel.ModelName) : "(none)";
+                        string modelName = activeModel.ModelName != null ? Markup.Escape(activeModel.ModelName) : "(none)";
                         string verbosityText = SettingsToModify.VerbosityLevel != null ? SettingsToModify.VerbosityLevel.Value.ToString().ToLower() : "(unselected)";
                         string reasoningText = SettingsToModify.ReasoningEffortLevel != null ? SettingsToModify.ReasoningEffortLevel.Value.ToString().ToLower() : "(unselected)";
                         AnsiConsole.MarkupLine("[bold]Model:[/] [blue]" + modelName + "[/]");
@@ -668,7 +667,8 @@ namespace AIDA
 
                     if (AnsiConsole.Confirm("Do you want to update the text model?", false))
                     {
-                        SettingsToModify.TextModel = Tools.CollectModelConnectionInfo(SettingsToModify.TextModel);
+                        ModelConnectionInfo textModel = SelectTextModel(SettingsToModify);
+                        SettingsToModify.RememberTextModel(textModel);
 
                         //Verbosity
                         SelectionPrompt<Verbosity> verbosityPrompt = new SelectionPrompt<Verbosity>();
@@ -828,6 +828,41 @@ namespace AIDA
                     Console.ReadLine();
                 }
             }
+        }
+
+        private static ModelConnectionInfo SelectTextModel(AIDASettings settings)
+        {
+            List<TextModelConfig> recent = settings.TextModelConfigs;
+            if (recent.Count == 0)
+            {
+                return Tools.CollectModelConnectionInfo();
+            }
+
+            Table table = new Table();
+            table.Title("Recent Text Model Configurations");
+            table.AddColumn("#");
+            table.AddColumn("Foundry resource");
+            table.AddColumn("Model");
+            for (int i = 0; i < recent.Count; i++)
+            {
+                table.AddRow((i + 1).ToString(), Markup.Escape(recent[i].GetResourceName()), Markup.Escape(recent[i].ModelName));
+            }
+            AnsiConsole.Write(table);
+
+            SelectionPrompt<string> action = new SelectionPrompt<string>();
+            action.Title("How do you want to configure the text model?");
+            action.AddChoice("Choose a recent configuration");
+            action.AddChoice("Enter a new configuration");
+            if (AnsiConsole.Prompt(action) == "Enter a new configuration")
+            {
+                return Tools.CollectModelConnectionInfo(settings.ActiveTextModel?.ToModel());
+            }
+
+            TextPrompt<int> numberPrompt = new TextPrompt<int>("Enter the configuration number from the table:");
+            numberPrompt.ValidationErrorMessage("Enter a whole number from 1 to " + recent.Count + ".");
+            numberPrompt.Validate(number => number >= 1 && number <= recent.Count);
+            int selectedNumber = AnsiConsole.Prompt(numberPrompt);
+            return recent[selectedNumber - 1].ToModel();
         }
 
         private static string FormatShellTimeout(int seconds)
