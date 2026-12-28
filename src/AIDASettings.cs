@@ -10,6 +10,8 @@ namespace AIDA
 {
     public class AIDASettings
     {
+        private const int DefaultShellTimeoutSeconds = 30 * 60;
+        internal const int MaxShellTimeoutSeconds = 4_294_967; // CancellationTokenSource timer limit in whole seconds
         
         //Text generation settings
         public ModelConnectionInfo? TextModel {get; set;} //The model we have for text generation (i.e. GPT-5.4)
@@ -25,9 +27,10 @@ namespace AIDA
         //Formatting settings
         public string AssistantMessageColor { get; set; } //the spectre color all AI responses are in (https://spectreconsole.net/appendix/colors)
 
-        //Tools enabled/disabled
+        //Tool settings
         public bool WebSearchEnabled {get; set;} //the built-in web search
         public bool ShellEnabled {get; set;} //are shell commands (terminal) enabled
+        public int ShellTimeoutSeconds {get; set;}
 
         public AIDASettings()
         {
@@ -41,6 +44,7 @@ namespace AIDA
             AssistantMessageColor = "navyblue";
             WebSearchEnabled = false;
             ShellEnabled = false;
+            ShellTimeoutSeconds = DefaultShellTimeoutSeconds;
         }
 
         
@@ -77,6 +81,10 @@ namespace AIDA
                 if (ToReturn == null)
                 {
                     return new AIDASettings();
+                }
+                if (ToReturn.ShellTimeoutSeconds < 1 || ToReturn.ShellTimeoutSeconds > MaxShellTimeoutSeconds)
+                {
+                    ToReturn.ShellTimeoutSeconds = DefaultShellTimeoutSeconds;
                 }
                 return ToReturn;
             }

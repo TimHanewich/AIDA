@@ -145,10 +145,10 @@ Output Handling: Both success and error messages are returned. If a command fail
             return sysmsg;
         }
             
-        public static async Task<string> ExecuteShellAsync(string command)
+        public static async Task<string> ExecuteShellAsync(string command, int timeoutSeconds = 300)
         {
-            TimeSpan timeout = TimeSpan.FromMinutes(5);
-            CancellationTokenSource cts = new CancellationTokenSource(timeout);
+            TimeSpan timeout = TimeSpan.FromSeconds(timeoutSeconds);
+            using CancellationTokenSource cts = new CancellationTokenSource(timeout);
 
             //Set up command
             Command cmd;

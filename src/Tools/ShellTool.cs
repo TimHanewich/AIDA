@@ -7,8 +7,11 @@ namespace AIDA
 {
     public class ShellTool : TextFunction
     {
-        public ShellTool()
+        private readonly int _timeoutSeconds;
+
+        public ShellTool(int timeoutSeconds)
         {
+            _timeoutSeconds = timeoutSeconds;
             Name = "shell";
             Description = "Executes a single shell command on the host machine (Windows/cmd.exe or Linux/bash) and returns the combined standard output and standard error. Use this for file system operations, running compilers, or checking system status.";
             InputParameters.Add(new FunctionInputParameter("command", "The shell command to execute."));
@@ -29,7 +32,7 @@ namespace AIDA
             }
 
             AnsiConsole.Markup("[gray][italic]running shell '" + Markup.Escape(cmd) + "'... [/][/]");
-            string response = await Tools.ExecuteShellAsync(cmd);
+            string response = await Tools.ExecuteShellAsync(cmd, _timeoutSeconds);
             AnsiConsole.MarkupLine("[gray][italic]done[/][/]");
             return response;
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Newtonsoft.Json.Linq;
 using Spectre.Console;
 using System.Reflection;
@@ -112,7 +113,7 @@ namespace AIDA
 
             if (settings.ShellEnabled)
             {
-                yield return new ShellTool();
+                yield return new ShellTool(settings.ShellTimeoutSeconds);
             }
         }
 
@@ -626,6 +627,7 @@ namespace AIDA
                 SettingToDo.AddChoice("Update Image Model");
                 SettingToDo.AddChoice("Change Assistant Message Color");
                 SettingToDo.AddChoice("Enable/Disable Tools");
+                SettingToDo.AddChoice("Change Shell Command Timeout");
                 SettingToDo.AddChoice("Save & Continue");
                 string SettingToDoAnswer = AnsiConsole.Prompt(SettingToDo);
 
@@ -799,6 +801,20 @@ namespace AIDA
                     //Confirm
                     AnsiConsole.MarkupLine("[green][bold]" + PackagesToEnable.Count.ToString() + " packages enabled[/][/]");
                 }
+                else if (SettingToDoAnswer == "Change Shell Command Timeout")
+                {
+                    TextPrompt<string> timeoutPrompt = new TextPrompt<string>("Shell command timeout (HH:MM:SS)?");
+                    timeoutPrompt.DefaultValue(FormatShellTimeout(SettingsToModify.ShellTimeoutSeconds));
+                    timeoutPrompt.Validate(value => TryParseShellTimeout(value, out _)
+                        ? ValidationResult.Success()
+                        : ValidationResult.Error("Enter a timeout in HH:MM:SS from 00:00:01 to " + FormatShellTimeout(AIDASettings.MaxShellTimeoutSeconds) + "."));
+                    string timeout = AnsiConsole.Prompt(timeoutPrompt);
+                    if (TryParseShellTimeout(timeout, out int seconds))
+                    {
+                        SettingsToModify.ShellTimeoutSeconds = seconds;
+                    }
+                    AnsiConsole.MarkupLine("[gray]This takes effect in new conversations after saving. Use /clear to start one.[/]");
+                }
                 else if (SettingToDoAnswer == "Save & Continue")
                 {
                     AnsiConsole.Markup("[gray]Saving settings... [/]");
@@ -812,6 +828,35 @@ namespace AIDA
                     Console.ReadLine();
                 }
             }
+        }
+
+        private static string FormatShellTimeout(int seconds)
+        {
+            TimeSpan timeout = TimeSpan.FromSeconds(seconds);
+            return FormattableString.Invariant($"{(int)timeout.TotalHours:D2}:{timeout.Minutes:D2}:{timeout.Seconds:D2}");
+        }
+
+        private static bool TryParseShellTimeout(string value, out int seconds)
+        {
+            seconds = 0;
+            string[] parts = value.Split(':');
+            if (parts.Length != 3 || parts[0].Length < 2 || parts[1].Length != 2 || parts[2].Length != 2 ||
+                !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int hours) ||
+                !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int minutes) ||
+                !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int secondPart) ||
+                minutes >= 60 || secondPart >= 60)
+            {
+                return false;
+            }
+
+            long totalSeconds = hours * 3600L + minutes * 60 + secondPart;
+            if (totalSeconds < 1 || totalSeconds > AIDASettings.MaxShellTimeoutSeconds)
+            {
+                return false;
+            }
+
+            seconds = (int)totalSeconds;
+            return true;
         }
 
         #endregion
