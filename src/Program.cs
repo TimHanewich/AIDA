@@ -364,7 +364,6 @@ namespace AIDA
                     goto Input;
                 }
 
-                bool firstMessage = agent == null;
                 List<string>? instructionFiles = null;
                 if (agent == null)
                 {
@@ -380,10 +379,6 @@ namespace AIDA
 
                 await RefreshAgentAccessTokenAsync(agent, textModel);
 
-                if (firstMessage && !string.IsNullOrWhiteSpace(agent.Model))
-                {
-                    AnsiConsole.MarkupLine("[gray][italic]Conversation started. Model: " + Markup.Escape(agent.Model) + "[/][/]");
-                }
                 if (instructionFiles != null && instructionFiles.Count > 0)
                 {
                     AnsiConsole.MarkupLine("[gray][italic]Loaded working directory instructions: " + Markup.Escape(string.Join(", ", instructionFiles)) + "[/][/]");
