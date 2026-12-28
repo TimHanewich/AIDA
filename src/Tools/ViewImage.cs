@@ -28,6 +28,7 @@ namespace AIDA
                 try
                 {
                     image = InputImage.FromFile(path);
+                    AnsiConsole.Markup("[gray][italic]'" + Path.GetFileName(path) + "'... [/][/]");
                 }
                 catch (Exception ex)
                 {
@@ -38,6 +39,7 @@ namespace AIDA
                      (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
             {
                 image = InputImage.FromURL(path);
+                AnsiConsole.Markup("[gray][italic]'" + path + "'... [/][/]");
             }
             else
             {
@@ -47,7 +49,7 @@ namespace AIDA
             FunctionCallOutput output = new FunctionCallOutput();
             output.CallId = call_id;
             output.Output.Add(image);
-            AnsiConsole.MarkupLine("[gray][italic]image attached[/][/]");
+            AnsiConsole.MarkupLine("[gray][italic]attached[/][/]");
             return Task.FromResult(output);
         }
 
