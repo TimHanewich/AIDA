@@ -15,7 +15,7 @@
     <Nullable>enable</Nullable>
 
     <!--Version info-->
-    <Version>0.29.0</Version>
+    <Version>0.30.0</Version>
 
     <!--exe icon-->
     <ApplicationIcon>icon.ico</ApplicationIcon>
