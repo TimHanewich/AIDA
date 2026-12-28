@@ -3,6 +3,7 @@ using TimHanewich.Foundry.OpenAI.Responses;
 using Newtonsoft.Json.Linq;
 using Spectre.Console;
 using System.IO.Compression;
+using System.Text;
 
 namespace AIDA
 {
@@ -11,8 +12,10 @@ namespace AIDA
         public ReadFileTool()
         {
             Name = "read_file";
-            Description = "Read the contents of a file of any type (txt, pdf, word document, etc.) from the user's computer";
+            Description = "Read a local text file or the converted Markdown from a PDF or Office document. Optional start_line and end_line are 1-based and inclusive. Omit start_line to read from the beginning, end_line to read through the end, or both to read the whole file.";
             InputParameters.Add(new FunctionInputParameter("file_path", "The path to the file on the computer, for example 'C:\\Users\\timh\\Downloads\\notes.txt' or '.\\notes.txt' or 'notes.txt'"));
+            InputParameters.Add(new FunctionInputParameter("start_line", "Optional first line to read, inclusive. Defaults to 1.", "integer") { Required = false });
+            InputParameters.Add(new FunctionInputParameter("end_line", "Optional last line to read, inclusive. Defaults to the end of the file.", "integer") { Required = false });
         }
 
         public override async Task<string> ExecuteAsync(JObject? arguments = null)
@@ -24,21 +27,44 @@ namespace AIDA
                 if (prop != null) file_path = prop.Value.ToString();
             }
 
-            AnsiConsole.Markup("[gray][italic]reading '" + Markup.Escape(file_path) + "'... [/][/]");
+            AnsiConsole.Markup("[gray][italic]reading '" + Markup.Escape(Path.GetFileName(file_path)) + "'[/][/]");
             try
             {
-                string result = await ReadFileAsync(file_path);
-                AnsiConsole.MarkupLine("[gray][italic]done[/][/]");
+                int? startLine = GetLineArgument(arguments, "start_line");
+                int? endLine = GetLineArgument(arguments, "end_line");
+                string range = startLine.HasValue || endLine.HasValue ? $"[{startLine}:{endLine}]" : "all";
+                AnsiConsole.Markup("[gray][italic]:" + Markup.Escape(range) + "[/][/]");
+                if (startLine > endLine)
+                {
+                    throw new ArgumentException("start_line must not be greater than end_line.");
+                }
+
+                string result = await ReadFileAsync(file_path, startLine, endLine);
+                AnsiConsole.MarkupLine(" [gray][italic]done[/][/]");
                 return result;
             }
             catch (Exception ex)
             {
-                AnsiConsole.MarkupLine("[red][italic]failed[/][/]");
+                AnsiConsole.MarkupLine(" [red][italic]failed[/][/]");
                 return "Read attempt failed. Exception message: " + ex.Message;
             }
         }
 
-        private static async Task<string> ReadFileAsync(string path)
+        private static int? GetLineArgument(JObject? arguments, string name)
+        {
+            JToken? value = arguments?[name];
+            if (value == null || value.Type == JTokenType.Null)
+            {
+                return null;
+            }
+            if (value.Type != JTokenType.Integer || !int.TryParse(value.ToString(), out int line) || line < 1)
+            {
+                throw new ArgumentException(name + " must be a positive integer.");
+            }
+            return line;
+        }
+
+        private static async Task<string> ReadFileAsync(string path, int? startLine, int? endLine)
         {
             if (System.IO.File.Exists(path) == false)
             {
@@ -50,6 +76,9 @@ namespace AIDA
 
             //DECLARE TO RETURN
             string TORETURN = "";
+            bool useRange = startLine.HasValue || endLine.HasValue;
+            int firstLine = startLine ?? 1;
+            int lastLine = endLine ?? int.MaxValue;
 
             //Get file type extensions
             string ext = Path.GetExtension(path); //returns like ".txt" for example (with the dot)
@@ -88,7 +117,15 @@ namespace AIDA
                         System.IO.File.Delete(full_temp_path);
 
                         //Return it
-                        TORETURN = content;
+                        if (useRange)
+                        {
+                            using StringReader reader = new StringReader(content);
+                            TORETURN = ReadLineRange(reader, firstLine, lastLine);
+                        }
+                        else
+                        {
+                            TORETURN = content;
+                        }
                     }
                     else //didn't work. content was null or blank
                     {
@@ -109,6 +146,11 @@ namespace AIDA
             {
                 TORETURN = "The read_file tool can not be used on an image file.";                
             }
+            else if (useRange)
+            {
+                using StreamReader reader = File.OpenText(path);
+                TORETURN = ReadLineRange(reader, firstLine, lastLine);
+            }
             else //assume it is plain text related (like .txt or .md for example)
             {
                 TORETURN = System.IO.File.ReadAllText(path);
@@ -123,6 +165,39 @@ namespace AIDA
             }
             return TORETURN;
 
+        }
+
+        private static string ReadLineRange(TextReader reader, int firstLine, int lastLine)
+        {
+            StringBuilder result = new StringBuilder();
+            int line = 1;
+            int next;
+            while ((next = reader.Read()) != -1)
+            {
+                char character = (char)next;
+                bool selected = line >= firstLine;
+                if (selected)
+                {
+                    result.Append(character);
+                }
+                if (character == '\r' && reader.Peek() == '\n')
+                {
+                    reader.Read();
+                    if (selected)
+                    {
+                        result.Append('\n');
+                    }
+                }
+                if (character == '\r' || character == '\n')
+                {
+                    if (line == lastLine)
+                    {
+                        break;
+                    }
+                    line++;
+                }
+            }
+            return result.ToString();
         }
 
         private static string ReadWordDocument(string path)
