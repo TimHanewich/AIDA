@@ -31,8 +31,8 @@ namespace AIDA
             try
             {
                 (int? startLine, int? endLine) = ParseRange(arguments?["range"]);
-                string range = startLine.HasValue || endLine.HasValue ? $"[{startLine}:{endLine}]" : "all";
-                AnsiConsole.Markup("[gray][italic]:" + Markup.Escape(range) + "[/][/]");
+                string range = $"[{startLine}:{endLine}]";
+                AnsiConsole.Markup("[gray][italic]" + Markup.Escape(range) + "[/][/]");
 
                 string result = await ReadFileAsync(file_path, startLine, endLine);
                 AnsiConsole.MarkupLine(" [gray][italic]done[/][/]");
