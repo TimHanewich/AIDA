@@ -2,6 +2,7 @@ using AIDA.AgentFramework;
 using TimHanewich.Foundry.OpenAI.Responses;
 using Newtonsoft.Json.Linq;
 using Spectre.Console;
+using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 
@@ -12,10 +13,9 @@ namespace AIDA
         public ReadFileTool()
         {
             Name = "read_file";
-            Description = "Read a local text file or the converted Markdown from a PDF or Office document. Optional start_line and end_line are 1-based and inclusive. Omit start_line to read from the beginning, end_line to read through the end, or both to read the whole file.";
-            InputParameters.Add(new FunctionInputParameter("file_path", "The path to the file on the computer, for example 'C:\\Users\\timh\\Downloads\\notes.txt' or '.\\notes.txt' or 'notes.txt'"));
-            InputParameters.Add(new FunctionInputParameter("start_line", "Optional first line to read, inclusive. Defaults to 1.", "integer") { Required = false });
-            InputParameters.Add(new FunctionInputParameter("end_line", "Optional last line to read, inclusive. Defaults to the end of the file.", "integer") { Required = false });
+            Description = "Read a local text file or the converted Markdown from a PDF or Office document. Use range 'all' for the whole file or a 1-based, inclusive line range.";
+            InputParameters.Add(new FunctionInputParameter("file_path", "The path to the file on the computer, for example 'C:\\Users\\timh\\Downloads\\notes.txt' or '.\\notes.txt' or 'notes.txt'") { Required = true });
+            InputParameters.Add(new FunctionInputParameter("range", "Example how to use: 'all' for the whole file, '5:10' for lines 5 through 10, '5:' for line 5 through the end, or ':10' for the beginning through line 10.") { Required = true });
         }
 
         public override async Task<string> ExecuteAsync(JObject? arguments = null)
@@ -30,14 +30,9 @@ namespace AIDA
             AnsiConsole.Markup("[gray][italic]reading '" + Markup.Escape(Path.GetFileName(file_path)) + "'[/][/]");
             try
             {
-                int? startLine = GetLineArgument(arguments, "start_line");
-                int? endLine = GetLineArgument(arguments, "end_line");
+                (int? startLine, int? endLine) = ParseRange(arguments?["range"]);
                 string range = startLine.HasValue || endLine.HasValue ? $"[{startLine}:{endLine}]" : "all";
                 AnsiConsole.Markup("[gray][italic]:" + Markup.Escape(range) + "[/][/]");
-                if (startLine > endLine)
-                {
-                    throw new ArgumentException("start_line must not be greater than end_line.");
-                }
 
                 string result = await ReadFileAsync(file_path, startLine, endLine);
                 AnsiConsole.MarkupLine(" [gray][italic]done[/][/]");
@@ -50,16 +45,44 @@ namespace AIDA
             }
         }
 
-        private static int? GetLineArgument(JObject? arguments, string name)
+        private static (int? StartLine, int? EndLine) ParseRange(JToken? value)
         {
-            JToken? value = arguments?[name];
-            if (value == null || value.Type == JTokenType.Null)
+            const string formatMessage = "range must be a string such as 'all', '5:10', '5:', or ':10'.";
+            if (value == null || value.Type != JTokenType.String)
+            {
+                throw new ArgumentException(formatMessage);
+            }
+
+            string range = value.ToString().Trim();
+            if (string.Equals(range, "all", StringComparison.OrdinalIgnoreCase))
+            {
+                return (null, null);
+            }
+
+            string[] bounds = range.Split(':', StringSplitOptions.TrimEntries);
+            if (bounds.Length != 2 || (bounds[0].Length == 0 && bounds[1].Length == 0))
+            {
+                throw new ArgumentException(formatMessage);
+            }
+
+            int? startLine = ParseLineNumber(bounds[0]);
+            int? endLine = ParseLineNumber(bounds[1]);
+            if (startLine > endLine)
+            {
+                throw new ArgumentException("The first line in range must not be greater than the last line.");
+            }
+            return (startLine, endLine);
+        }
+
+        private static int? ParseLineNumber(string value)
+        {
+            if (value.Length == 0)
             {
                 return null;
             }
-            if (value.Type != JTokenType.Integer || !int.TryParse(value.ToString(), out int line) || line < 1)
+            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int line) || line < 1)
             {
-                throw new ArgumentException(name + " must be a positive integer.");
+                throw new ArgumentException("Line numbers in range must be positive integers.");
             }
             return line;
         }
