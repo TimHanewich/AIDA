@@ -77,9 +77,7 @@ namespace AIDA
         {
             if (System.IO.File.Exists(SavePath) == false)
             {
-                AIDASettings ToReturn = new AIDASettings();
-                ToReturn.Save();
-                return ToReturn;
+                return new AIDASettings();
             }
             else
             {

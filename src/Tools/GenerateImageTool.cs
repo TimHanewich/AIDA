@@ -30,7 +30,7 @@ namespace AIDA
             //Validate settings
             if (settings.ImageModel == null)
             {
-                return "Image model not configured. Use /settings to configure one, then /clear to start a conversation with the new settings.";
+                return "Image model not configured. Use /settings to configure one.";
             }
 
             //Get properties

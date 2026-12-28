@@ -38,7 +38,7 @@ namespace AIDA
             }
         }
 
-        public static string GetSystemPrompt(bool shellEnabled, out List<string> instructionFiles)
+        public static string GetSystemPrompt(out List<string> instructionFiles)
         {
             List<string> SystemMessage = new List<string>();
             instructionFiles = new List<string>();
@@ -75,13 +75,9 @@ When editing files, always use `read_file` first to see the current contents so 
             }
 
 
-            //Shell tool?
-            if (shellEnabled)
-            {
-
-                string ShellSystemPrompt = @"
+            string ShellSystemPrompt = @"
 ## Using the `shell` tool
-You have a tool available to you called `shell`. This will execute a shell command on the host machine (cmd.exe for Windows or bash for Linux) and will return whatever it returns back (either standard output or standard error).
+When the `shell` tool is available, it executes a shell command on the host machine (cmd.exe for Windows or bash for Linux) and returns standard output or standard error.
 
 You can use this tool as needed to accomplish the goal that the user has given you. 
 
@@ -93,19 +89,17 @@ Output Handling: Both success and error messages are returned. If a command fail
                 
 ";
 
-                //Add platform
-                if (OnWindows())
-                {
-                    ShellSystemPrompt = ShellSystemPrompt + "The environment you are working in is Windows, so use cmd.exe friendly commands.";
-                }
-                else if (OnLinux())
-                {
-                    ShellSystemPrompt = ShellSystemPrompt + "The environment you are working in is Linux, so use bash friendly commands.";
-                }
-
-                //Add
-                SystemMessage.Add(ShellSystemPrompt);
+            //Add platform
+            if (OnWindows())
+            {
+                ShellSystemPrompt = ShellSystemPrompt + "The environment you are working in is Windows, so use cmd.exe friendly commands.";
             }
+            else if (OnLinux())
+            {
+                ShellSystemPrompt = ShellSystemPrompt + "The environment you are working in is Linux, so use bash friendly commands.";
+            }
+
+            SystemMessage.Add(ShellSystemPrompt);
             
             //Is there a custom prompt in prompt.md?
             if (System.IO.File.Exists(CustomPromptPath))

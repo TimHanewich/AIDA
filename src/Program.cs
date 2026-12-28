@@ -28,23 +28,11 @@ namespace AIDA
 
         public static Agent CreateAgent(AIDASettings settings, out List<string> instructionFiles)
         {
-            Agent agent = new Agent(Tools.GetSystemPrompt(settings.ShellEnabled, out instructionFiles));
-            TextModelConfig? activeModel = settings.ActiveTextModel;
-            if (activeModel?.FoundryUrl != null)
-            {
-                agent.FoundryResource = new FoundryResource(activeModel.FoundryUrl);
-                agent.FoundryResource.ApiKey = activeModel.ApiKey;
-            }
-            agent.Model = activeModel?.ModelName;
-            agent.VerbosityLevel = settings.VerbosityLevel;
-            agent.ReasoningEffortLevel = settings.ReasoningEffortLevel;
+            Agent agent = new Agent(Tools.GetSystemPrompt(out instructionFiles));
+            ApplyAgentSettings(agent, settings);
 
             //Timeout settings
             agent.RateLimitCooloff = TimeSpan.FromSeconds(60);
-
-            //Register tools
-            agent.Tools.AddRange(GetTools(settings));
-            agent.WebSearchEnabled = settings.WebSearchEnabled;
 
             //Event handlers
             agent.TextResponseReceived += text => OnTextResponseReceived(text, settings.AssistantMessageColor);
@@ -56,6 +44,20 @@ namespace AIDA
             agent.RateLimitCoolingOff += OnRateLimitCoolingDown;
 
             return agent;
+        }
+
+        private static void ApplyAgentSettings(Agent agent, AIDASettings settings)
+        {
+            TextModelConfig? activeModel = settings.ActiveTextModel;
+            agent.FoundryResource = activeModel?.FoundryUrl == null
+                ? null
+                : new FoundryResource(activeModel.FoundryUrl) { ApiKey = activeModel.ApiKey };
+            agent.Model = activeModel?.ModelName;
+            agent.VerbosityLevel = settings.VerbosityLevel;
+            agent.ReasoningEffortLevel = settings.ReasoningEffortLevel;
+            agent.WebSearchEnabled = settings.WebSearchEnabled;
+            agent.Tools.Clear();
+            agent.Tools.AddRange(GetTools(settings));
         }
 
         private static void OnTextResponseReceived(string text, string color)
@@ -148,8 +150,7 @@ namespace AIDA
                 System.IO.Directory.CreateDirectory(Tools.ConfigDirectoryPath);
             }
 
-            //Wait for the first chat message to load saved settings and create the agent.
-            AIDASettings settings = new AIDASettings();
+            AIDASettings settings = AIDASettings.Load();
             Agent? agent = null;
             ModelConnectionInfo? textModel = null;
 
@@ -211,17 +212,22 @@ namespace AIDA
                 }
                 else if (string.Equals(command, "settings", StringComparison.OrdinalIgnoreCase))
                 {
-                    SettingsMenu();
+                    TextModelConfig? previousModel = settings.ActiveTextModel;
+                    SettingsMenu(settings);
+                    if (agent != null)
+                    {
+                        if (settings.ActiveTextModel != previousModel)
+                        {
+                            textModel = settings.ActiveTextModel?.ToModel();
+                        }
+                        ApplyAgentSettings(agent, settings);
+                    }
                     Console.WriteLine();
                     goto Input;
                 }
                 else if (string.Equals(command, "tools", StringComparison.OrdinalIgnoreCase))
                 {
                     AnsiConsole.MarkupLine("[underline]AIDA's Available Tools[/]");
-                    if (agent == null)
-                    {
-                        AnsiConsole.MarkupLine("[gray]Showing default tools until conversation settings load.[/]");
-                    }
                     foreach (ExecutableFunction ef in agent?.Tools ?? GetTools(settings))
                     {
                         AnsiConsole.MarkupLine("[bold][blue]" + ef.Name + "[/][/] - [gray]" + ef.Description + "[/]");
@@ -233,10 +239,9 @@ namespace AIDA
                 {
                     agent = null;
                     textModel = null;
-                    settings = new AIDASettings();
                     ConversationHistory.Clear();                          //clear out conversation history
                     ImagePathsToIncludeOnNextMessage.Clear();             //clear out all images that were added and awaiting to be sent in
-                    AnsiConsole.MarkupLine("[blue][bold]Chat history cleared. Images in waiting cleared. Settings and prompt files will reload on your next message.[/][/]");
+                    AnsiConsole.MarkupLine("[blue][bold]Chat history and queued images cleared. Settings for this window are unchanged.[/][/]");
                     Console.WriteLine();
                     goto Input;
                 }
@@ -363,7 +368,6 @@ namespace AIDA
                 List<string>? instructionFiles = null;
                 if (agent == null)
                 {
-                    settings = AIDASettings.Load();
                     textModel = settings.ActiveTextModel?.ToModel();
                     if (textModel == null)
                     {
@@ -378,7 +382,7 @@ namespace AIDA
 
                 if (firstMessage && !string.IsNullOrWhiteSpace(agent.Model))
                 {
-                    AnsiConsole.MarkupLine("[gray][italic]Conversation settings set. Model: " + Markup.Escape(agent.Model) + "[/][/]");
+                    AnsiConsole.MarkupLine("[gray][italic]Conversation started. Model: " + Markup.Escape(agent.Model) + "[/][/]");
                 }
                 if (instructionFiles != null && instructionFiles.Count > 0)
                 {
@@ -593,11 +597,8 @@ namespace AIDA
             }
         }
 
-        public static void SettingsMenu()
+        public static void SettingsMenu(AIDASettings SettingsToModify)
         {
-            //LOAD SETTINGS TO USE AND UPDATE HERE
-            AIDASettings SettingsToModify = AIDASettings.Load();
-
             //Loop until selected out
             while (true)
             {
@@ -627,7 +628,8 @@ namespace AIDA
                 SettingToDo.AddChoice("Change Assistant Message Color");
                 SettingToDo.AddChoice("Enable/Disable Tools");
                 SettingToDo.AddChoice("Change Shell Command Timeout");
-                SettingToDo.AddChoice("Save & Continue");
+                SettingToDo.AddChoice("Apply to This Window");
+                SettingToDo.AddChoice("Apply & Save as Defaults");
                 string SettingToDoAnswer = AnsiConsole.Prompt(SettingToDo);
 
                 //Handle what to do
@@ -803,14 +805,24 @@ namespace AIDA
                     {
                         SettingsToModify.ShellTimeoutSeconds = seconds;
                     }
-                    AnsiConsole.MarkupLine("[gray]This takes effect in new conversations after saving. Use /clear to start one.[/]");
                 }
-                else if (SettingToDoAnswer == "Save & Continue")
+                else if (SettingToDoAnswer == "Apply to This Window")
                 {
-                    AnsiConsole.Markup("[gray]Saving settings... [/]");
-                    SettingsToModify.Save();
-                    AnsiConsole.MarkupLine("[green]saved![/]");
-                    return; //break out of while loop!
+                    AnsiConsole.MarkupLine("[green]Settings applied to this window only.[/]");
+                    return;
+                }
+                else if (SettingToDoAnswer == "Apply & Save as Defaults")
+                {
+                    try
+                    {
+                        SettingsToModify.Save();
+                        AnsiConsole.MarkupLine("[green]Settings applied to this window and saved as defaults for new windows.[/]");
+                        return;
+                    }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                    {
+                        AnsiConsole.MarkupLine("[red]Couldn't save defaults: " + Markup.Escape(ex.Message) + "[/]");
+                    }
                 }
                 else
                 {
