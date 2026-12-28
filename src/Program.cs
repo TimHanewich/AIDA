@@ -622,6 +622,7 @@ namespace AIDA
                 SelectionPrompt<string> SettingToDo = new SelectionPrompt<string>();
                 SettingToDo.Title("What do you want to do?");
                 SettingToDo.AddChoice("Update Text Model");
+                SettingToDo.AddChoice("Text Response Settings");
                 SettingToDo.AddChoice("Update Image Model");
                 SettingToDo.AddChoice("Change Assistant Message Color");
                 SettingToDo.AddChoice("Enable/Disable Tools");
@@ -653,11 +654,7 @@ namespace AIDA
                         }
 
                         string modelName = activeModel.ModelName != null ? Markup.Escape(activeModel.ModelName) : "(none)";
-                        string verbosityText = SettingsToModify.VerbosityLevel != null ? SettingsToModify.VerbosityLevel.Value.ToString().ToLower() : "(unselected)";
-                        string reasoningText = SettingsToModify.ReasoningEffortLevel != null ? SettingsToModify.ReasoningEffortLevel.Value.ToString().ToLower() : "(unselected)";
                         AnsiConsole.MarkupLine("[bold]Model:[/] [blue]" + modelName + "[/]");
-                        AnsiConsole.MarkupLine("[bold]Verbosity:[/] [blue]" + verbosityText + "[/]");
-                        AnsiConsole.MarkupLine("[bold]Reasoning:[/] [blue]" + reasoningText + "[/]");
                     }
                     else
                     {
@@ -669,19 +666,12 @@ namespace AIDA
                     {
                         ModelConnectionInfo textModel = SelectTextModel(SettingsToModify);
                         SettingsToModify.RememberTextModel(textModel);
-
-                        //Verbosity
-                        SelectionPrompt<Verbosity> verbosityPrompt = new SelectionPrompt<Verbosity>();
-                        verbosityPrompt.Title("What verbosity level do you want?");
-                        verbosityPrompt.AddChoices(Enum.GetValues<Verbosity>());
-                        SettingsToModify.VerbosityLevel = AnsiConsole.Prompt(verbosityPrompt);
-
-                        //Reasoning
-                        SelectionPrompt<ReasoningEffortLevel> reasoningPrompt = new SelectionPrompt<ReasoningEffortLevel>();
-                        reasoningPrompt.Title("What level of reasoning effort do you want?");
-                        reasoningPrompt.AddChoices(Enum.GetValues<ReasoningEffortLevel>());
-                        SettingsToModify.ReasoningEffortLevel = AnsiConsole.Prompt(reasoningPrompt);
                     }
+                }
+                else if (SettingToDoAnswer == "Text Response Settings")
+                {
+                    SettingsToModify.VerbosityLevel = SelectTextResponseOption("Verbosity", SettingsToModify.VerbosityLevel);
+                    SettingsToModify.ReasoningEffortLevel = SelectTextResponseOption("Reasoning effort", SettingsToModify.ReasoningEffortLevel);
                 }
                 else if (SettingToDoAnswer == "Update Image Model")
                 {
@@ -828,6 +818,14 @@ namespace AIDA
                     Console.ReadLine();
                 }
             }
+        }
+
+        private static T SelectTextResponseOption<T>(string name, T? current) where T : struct, Enum
+        {
+            SelectionPrompt<T> prompt = new SelectionPrompt<T>();
+            prompt.Title(current.HasValue ? $"{name} (currently {current.Value})?" : $"{name}?");
+            prompt.AddChoices(Enum.GetValues<T>());
+            return AnsiConsole.Prompt(prompt);
         }
 
         private static ModelConnectionInfo SelectTextModel(AIDASettings settings)
