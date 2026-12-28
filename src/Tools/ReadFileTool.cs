@@ -13,9 +13,9 @@ namespace AIDA
         public ReadFileTool()
         {
             Name = "read_file";
-            Description = "Read a local text file or the converted Markdown from a PDF or Office document. Use range 'all' for the whole file or a 1-based, inclusive line range.";
+            Description = "Read a local text file or the converted Markdown from a PDF or Office document. Use range ':' for the whole file or a 1-based, inclusive line range.";
             InputParameters.Add(new FunctionInputParameter("file_path", "The path to the file on the computer, for example 'C:\\Users\\timh\\Downloads\\notes.txt' or '.\\notes.txt' or 'notes.txt'") { Required = true });
-            InputParameters.Add(new FunctionInputParameter("range", "Example how to use: 'all' for the whole file, '5:10' for lines 5 through 10, '5:' for line 5 through the end, or ':10' for the beginning through line 10.") { Required = true });
+            InputParameters.Add(new FunctionInputParameter("range", "Example how to use: ':' for the whole file, '5:10' for lines 5 through 10, '5:' for line 5 through the end, or ':10' for the beginning through line 10.") { Required = true });
         }
 
         public override async Task<string> ExecuteAsync(JObject? arguments = null)
@@ -47,20 +47,14 @@ namespace AIDA
 
         private static (int? StartLine, int? EndLine) ParseRange(JToken? value)
         {
-            const string formatMessage = "range must be a string such as 'all', '5:10', '5:', or ':10'.";
+            const string formatMessage = "range must be a string such as ':', '5:10', '5:', or ':10'.";
             if (value == null || value.Type != JTokenType.String)
             {
                 throw new ArgumentException(formatMessage);
             }
 
-            string range = value.ToString().Trim();
-            if (string.Equals(range, "all", StringComparison.OrdinalIgnoreCase))
-            {
-                return (null, null);
-            }
-
-            string[] bounds = range.Split(':', StringSplitOptions.TrimEntries);
-            if (bounds.Length != 2 || (bounds[0].Length == 0 && bounds[1].Length == 0))
+            string[] bounds = value.ToString().Split(':', StringSplitOptions.TrimEntries);
+            if (bounds.Length != 2)
             {
                 throw new ArgumentException(formatMessage);
             }
